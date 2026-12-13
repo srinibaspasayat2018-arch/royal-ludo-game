@@ -1,0 +1,205 @@
+{
+  "entities": {
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Authenticated Royal Ludo player wallet and match record, initialized with 1,000 free welcome coins on first login.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth user ID of the player."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Display name shown in the player's Royal Ludo seat."
+        },
+        "coins": {
+          "type": "integer",
+          "description": "Current playable coin balance (starts at 1000 on first login)."
+        },
+        "welcomeBonusClaimed": {
+          "type": "boolean",
+          "description": "Immutable flag indicating the one-time 1,000-coin first-login bonus was granted."
+        },
+        "matchesPlayed": {
+          "type": "integer",
+          "description": "Total staked matches started by this player."
+        },
+        "matchesWon": {
+          "type": "integer",
+          "description": "Total staked matches won by this player."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the player first signed in."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest wallet or profile update."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "coins",
+        "welcomeBonusClaimed",
+        "matchesPlayed",
+        "matchesWon",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MatchRoom": {
+      "title": "MatchRoom",
+      "description": "Real-time online multiplayer or personal-code Team Up Ludo room synchronized across players.",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]+$",
+          "description": "Shareable personal room code."
+        },
+        "hostUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the room creator."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["online", "friends", "team-up"],
+          "description": "Multiplayer mode of the room."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Whether the room appears in the public online lobby."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "playing", "finished"],
+          "description": "Current room lifecycle state."
+        },
+        "maxPlayers": {
+          "type": "integer",
+          "description": "Target seat count (2 to 6)."
+        },
+        "stake": {
+          "type": "integer",
+          "description": "Coin entry stake (0, 100, or 250)."
+        },
+        "boardTheme": {
+          "type": "string",
+          "enum": ["imperial-mahogany", "emerald-club", "obsidian-gold"],
+          "description": "Selected Royal Ludo board theme."
+        },
+        "tokenStyle": {
+          "type": "string",
+          "enum": ["crown", "gem", "classic"],
+          "description": "Selected Royal Ludo piece design."
+        },
+        "playerUids": {
+          "type": "array",
+          "description": "Ordered list of connected Firebase user UIDs (max 6)."
+        },
+        "seats": {
+          "type": "array",
+          "description": "Seat configuration array (max 6 seats)."
+        },
+        "tokens": {
+          "type": "array",
+          "description": "All active token states on the board (max 24)."
+        },
+        "activeColor": {
+          "type": "string",
+          "enum": ["red", "green", "yellow", "blue", "purple", "teal"],
+          "description": "Color of the seat whose turn is active."
+        },
+        "phase": {
+          "type": "string",
+          "enum": ["WAIT_ROLL", "SELECT_TOKEN"],
+          "description": "Current turn sub-phase."
+        },
+        "diceValue": {
+          "type": "integer",
+          "description": "Latest dice face (1..6)."
+        },
+        "consecutiveSixes": {
+          "type": "integer",
+          "description": "Consecutive 6s rolled on the current turn."
+        },
+        "turnNumber": {
+          "type": "integer",
+          "description": "Current match turn counter."
+        },
+        "lastActionText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Summary of the latest turn action."
+        },
+        "winnerColor": {
+          "type": "string",
+          "maxLength": 16,
+          "description": "Winning color or empty string if in progress."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "roomCode",
+        "hostUid",
+        "mode",
+        "isPublic",
+        "status",
+        "maxPlayers",
+        "stake",
+        "boardTheme",
+        "tokenStyle",
+        "playerUids",
+        "seats",
+        "tokens",
+        "activeColor",
+        "phase",
+        "diceValue",
+        "consecutiveSixes",
+        "turnNumber",
+        "lastActionText",
+        "winnerColor",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/players/{userId}": {
+      "schema": {
+        "$ref": "#/entities/PlayerProfile"
+      },
+      "description": "Private owner-only wallet and match record for each authenticated player."
+    },
+    "/rooms/{roomCode}": {
+      "schema": {
+        "$ref": "#/entities/MatchRoom"
+      },
+      "description": "Real-time online multiplayer and personal-code Team Up rooms."
+    }
+  }
+}

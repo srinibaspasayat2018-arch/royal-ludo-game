@@ -1,0 +1,6 @@
+{
+  "name": "ROYAL LUDO",
+  "description": "Royal Ludo — Custom-designed Ludo board game with configurable 6, 5, 4, 3, 2, 1 dice probability engine, smart AI bots, and custom board themes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

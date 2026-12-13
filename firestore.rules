@@ -1,0 +1,332 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRoomCode(code) {
+      return code is string && code.size() >= 4 && code.size() <= 12 && code.matches('^[A-Z0-9]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidPlayerProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid',
+        'displayName',
+        'coins',
+        'welcomeBonusClaimed',
+        'matchesPlayed',
+        'matchesWon',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid',
+        'displayName',
+        'coins',
+        'welcomeBonusClaimed',
+        'matchesPlayed',
+        'matchesWon',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.uid is string
+      && data.uid.size() >= 1
+      && data.uid.size() <= 128
+      && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.uid == userId
+      && data.uid == request.auth.uid
+      && data.displayName is string
+      && data.displayName.size() >= 1
+      && data.displayName.size() <= 64
+      && data.coins is int
+      && data.coins >= 0
+      && data.coins <= 10000000
+      && data.welcomeBonusClaimed is bool
+      && data.welcomeBonusClaimed == true
+      && data.matchesPlayed is int
+      && data.matchesPlayed >= 0
+      && data.matchesWon is int
+      && data.matchesWon >= 0
+      && data.matchesWon <= data.matchesPlayed
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isStakeEntryAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+        'coins',
+        'matchesPlayed',
+        'updatedAt'
+      ])
+      && incoming().matchesPlayed == existing().matchesPlayed + 1
+      && incoming().coins < existing().coins
+      && (existing().coins - incoming().coins) in [50, 100, 150, 200, 250, 300, 400, 500]
+      && incoming().coins >= 0
+      && incoming().updatedAt == request.time;
+    }
+
+    function isMatchWinAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+        'coins',
+        'matchesWon',
+        'updatedAt'
+      ])
+      && incoming().matchesWon == existing().matchesWon + 1
+      && incoming().matchesWon <= existing().matchesPlayed
+      && incoming().coins > existing().coins
+      && (incoming().coins - existing().coins) in [150, 250, 300, 450, 600, 750, 900, 1200, 1500]
+      && incoming().updatedAt == request.time;
+    }
+
+    function isRenameAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+        'displayName',
+        'updatedAt'
+      ])
+      && incoming().updatedAt == request.time;
+    }
+
+    function isValidMatchRoom(data, code) {
+      return data.keys().hasAll([
+        'roomCode',
+        'hostUid',
+        'mode',
+        'isPublic',
+        'status',
+        'maxPlayers',
+        'stake',
+        'boardTheme',
+        'tokenStyle',
+        'playerUids',
+        'seats',
+        'tokens',
+        'activeColor',
+        'phase',
+        'diceValue',
+        'consecutiveSixes',
+        'turnNumber',
+        'lastActionText',
+        'winnerColor',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'roomCode',
+        'hostUid',
+        'mode',
+        'isPublic',
+        'status',
+        'maxPlayers',
+        'stake',
+        'boardTheme',
+        'tokenStyle',
+        'playerUids',
+        'seats',
+        'tokens',
+        'activeColor',
+        'phase',
+        'diceValue',
+        'consecutiveSixes',
+        'turnNumber',
+        'lastActionText',
+        'winnerColor',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.roomCode is string
+      && data.roomCode == code
+      && isValidRoomCode(data.roomCode)
+      && data.hostUid is string
+      && data.hostUid.size() >= 1
+      && data.hostUid.size() <= 128
+      && data.hostUid.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.mode in ['online', 'friends', 'team-up']
+      && data.isPublic is bool
+      && data.status in ['waiting', 'playing', 'finished']
+      && data.maxPlayers is int
+      && data.maxPlayers >= 2
+      && data.maxPlayers <= 6
+      && data.stake is int
+      && data.stake in [0, 100, 250]
+      && data.boardTheme in ['imperial-mahogany', 'emerald-club', 'obsidian-gold']
+      && data.tokenStyle in ['crown', 'gem', 'classic']
+      && data.playerUids is list
+      && data.playerUids.size() >= 1
+      && data.playerUids.size() <= 6
+      && data.playerUids[0] is string
+      && data.playerUids[0] == data.hostUid
+      && data.seats is list
+      && data.seats.size() >= 2
+      && data.seats.size() <= 6
+      && data.seats[0] is map
+      && data.tokens is list
+      && data.tokens.size() <= 24
+      && data.activeColor in ['red', 'green', 'yellow', 'blue', 'purple', 'teal']
+      && data.phase in ['WAIT_ROLL', 'SELECT_TOKEN']
+      && data.diceValue is int
+      && data.diceValue >= 1
+      && data.diceValue <= 6
+      && data.consecutiveSixes is int
+      && data.consecutiveSixes >= 0
+      && data.consecutiveSixes <= 3
+      && data.turnNumber is int
+      && data.turnNumber >= 1
+      && data.lastActionText is string
+      && data.lastActionText.size() >= 1
+      && data.lastActionText.size() <= 160
+      && data.winnerColor is string
+      && data.winnerColor.size() <= 16
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isRoomJoinAction() {
+      return existing().status == 'waiting'
+        && incoming().status == 'waiting'
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'playerUids',
+          'seats',
+          'lastActionText',
+          'updatedAt'
+        ])
+        && incoming().playerUids[0] == existing().hostUid
+        && incoming().playerUids.size() >= existing().playerUids.size()
+        && incoming().playerUids.size() <= existing().maxPlayers
+        && request.auth.uid in incoming().playerUids
+        && incoming().updatedAt == request.time;
+    }
+
+    function isRoomHostStartAction() {
+      return existing().status == 'waiting'
+        && request.auth.uid == existing().hostUid
+        && incoming().status == 'playing'
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'seats',
+          'tokens',
+          'activeColor',
+          'phase',
+          'turnNumber',
+          'lastActionText',
+          'updatedAt'
+        ])
+        && incoming().updatedAt == request.time;
+    }
+
+    function isRoomTurnMoveAction() {
+      return existing().status == 'playing'
+        && request.auth.uid in existing().playerUids
+        && incoming().status in ['playing', 'finished']
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'tokens',
+          'activeColor',
+          'phase',
+          'diceValue',
+          'consecutiveSixes',
+          'turnNumber',
+          'lastActionText',
+          'winnerColor',
+          'updatedAt'
+        ])
+        && incoming().updatedAt == request.time;
+    }
+
+    match /players/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow delete: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidPlayerProfile(incoming(), userId)
+        && incoming().coins == 1000
+        && incoming().welcomeBonusClaimed == true
+        && incoming().matchesPlayed == 0
+        && incoming().matchesWon == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidPlayerProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().welcomeBonusClaimed == existing().welcomeBonusClaimed
+        && incoming().createdAt == existing().createdAt
+        && (isStakeEntryAction() || isMatchWinAction() || isRenameAction());
+    }
+
+    match /rooms/{roomCode} {
+      allow get: if isValidRoomCode(roomCode)
+        && isSignedIn()
+        && (
+          existing().isPublic == true
+          || existing().status == 'waiting'
+          || request.auth.uid in existing().playerUids
+        );
+
+      allow list: if isSignedIn()
+        && (
+          existing().isPublic == true
+          || request.auth.uid in existing().playerUids
+        );
+
+      allow create: if isVerifiedUser()
+        && isValidRoomCode(roomCode)
+        && isValidMatchRoom(incoming(), roomCode)
+        && incoming().hostUid == request.auth.uid
+        && incoming().status == 'waiting'
+        && incoming().playerUids.size() == 1
+        && incoming().playerUids[0] == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidRoomCode(roomCode)
+        && isValidMatchRoom(incoming(), roomCode)
+        && incoming().roomCode == existing().roomCode
+        && incoming().hostUid == existing().hostUid
+        && incoming().mode == existing().mode
+        && incoming().isPublic == existing().isPublic
+        && incoming().maxPlayers == existing().maxPlayers
+        && incoming().stake == existing().stake
+        && incoming().createdAt == existing().createdAt
+        && existing().status != 'finished'
+        && (isRoomJoinAction() || isRoomHostStartAction() || isRoomTurnMoveAction());
+
+      allow delete: if isVerifiedUser()
+        && isValidRoomCode(roomCode)
+        && request.auth.uid == existing().hostUid
+        && existing().status == 'waiting';
+    }
+  }
+}
