@@ -53,6 +53,7 @@ interface AuthCoinsContextValue {
   dismissBonusNotice: () => void;
   enterStakedMatch: (stake: number) => Promise<boolean>;
   awardMatchWin: (prize: number) => Promise<void>;
+  claimFreeCoinRefill: () => Promise<boolean>;
 }
 
 const AuthCoinsContext = createContext<AuthCoinsContextValue | null>(null);
@@ -231,6 +232,22 @@ export const AuthCoinsProvider: React.FC<{ children: React.ReactNode }> = ({
     [user]
   );
 
+  const claimFreeCoinRefill = useCallback(async (): Promise<boolean> => {
+    if (!user || !profile || profile.coins >= 500) return false;
+    const path = `players/${user.uid}`;
+    try {
+      await updateDoc(doc(db, 'players', user.uid), {
+        coins: increment(500),
+        updatedAt: serverTimestamp(),
+      });
+      soundFx.unlock();
+      soundFx.playHomeGoal();
+      return true;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, path);
+    }
+  }, [profile, user]);
+
   return (
     <AuthCoinsContext.Provider
       value={{
@@ -246,6 +263,7 @@ export const AuthCoinsProvider: React.FC<{ children: React.ReactNode }> = ({
         dismissBonusNotice,
         enterStakedMatch,
         awardMatchWin,
+        claimFreeCoinRefill,
       }}
     >
       {children}

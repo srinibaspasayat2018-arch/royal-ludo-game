@@ -43,6 +43,7 @@ import { SPECIAL_TOURNAMENTS } from '../utils/tournaments';
 import { fetchPublicWaitingRooms } from '../utils/onlineRooms';
 import { ProbabilityStudio } from './ProbabilityStudio';
 import { BoardCustomizer } from './BoardCustomizer';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface TitleSetupViewProps {
   lobbyMode: LobbyMode;
@@ -144,10 +145,12 @@ export const TitleSetupView: React.FC<TitleSetupViewProps> = ({
     signInWithGoogle,
     signOutUser,
     dismissBonusNotice,
+    claimFreeCoinRefill,
   } = useAuthCoins();
 
   const [activeTab, setActiveTab] = useState<SetupTab>('odds');
   const [crestError, setCrestError] = useState(false);
+  const [refillBusy, setRefillBusy] = useState(false);
 
   // Room creation / join state
   const [roomSeatsCount, setRoomSeatsCount] = useState<2 | 3 | 4 | 5 | 6>(4);
@@ -204,13 +207,15 @@ export const TitleSetupView: React.FC<TitleSetupViewProps> = ({
   const renderStakePicker = () => (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between text-xs">
-        <span className="font-semibold text-stone-200">Table Stake</span>
+        <span className="font-semibold text-stone-200">
+          Virtual Coins Table (Free)
+        </span>
         <span className="text-stone-400">
           {stake === 0
-            ? 'Free match'
+            ? 'Free match · No coins needed'
             : stake === 100
-            ? 'Entry 100 · Win +250'
-            : 'Entry 250 · Win +600'}
+            ? '100 free coins · Win +250'
+            : '250 free coins · Win +600'}
         </span>
       </div>
       <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-black/40 border border-white/10">
@@ -493,6 +498,8 @@ export const TitleSetupView: React.FC<TitleSetupViewProps> = ({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <PWAInstallButton />
+
           {user && profile ? (
             <div className="flex items-center gap-2">
               <div className="min-h-[40px] px-3 inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 text-xs font-semibold text-amber-200 font-mono-nums whitespace-nowrap">
@@ -574,9 +581,11 @@ export const TitleSetupView: React.FC<TitleSetupViewProps> = ({
                 ROYAL LUDO
               </h1>
               <p className="text-xs sm:text-sm text-stone-300 mt-0.5 leading-relaxed">
-                Online matches, Team Up personal codes, private friend courts, smart AI bots, and 9 Royal Dynasty Tournaments.
+                100% Free-to-Play Android board game · Online courts, Team Up codes, friends, bots &amp; 9 Royal Tournaments.
               </p>
               <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-amber-300/90">
+                <span>Free to Play</span>
+                <span aria-hidden="true">·</span>
                 <span>Max 6 Players</span>
                 <span aria-hidden="true">·</span>
                 <span>{activePresetLabel}</span>
@@ -590,9 +599,9 @@ export const TitleSetupView: React.FC<TitleSetupViewProps> = ({
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Coins className="w-5 h-5 text-amber-400 shrink-0" />
                   <div className="text-xs">
-                    <span className="font-semibold">1,000 Coins Claimed!</span>{' '}
+                    <span className="font-semibold">1,000 Free Coins Claimed!</span>{' '}
                     <span className="text-amber-200/90">
-                      First-login welcome gift added to your vault.
+                      First-login virtual coin gift added to your vault.
                     </span>
                   </div>
                 </div>
@@ -609,10 +618,10 @@ export const TitleSetupView: React.FC<TitleSetupViewProps> = ({
               <div className="h-full flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-black/35 border border-amber-500/30">
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-amber-100">
-                    First Login Gift: 1,000 Free Coins
+                    100% Free · 1,000 Welcome Coins
                   </div>
                   <div className="text-[11px] text-stone-300">
-                    Sign in to unlock Online Play, Personal Codes & Tournaments.
+                    Virtual coins only, zero purchases. Sign in to sync Online Play &amp; Coins.
                   </div>
                   {authError && (
                     <div className="text-[11px] text-rose-300 mt-1">{authError}</div>
@@ -637,12 +646,29 @@ export const TitleSetupView: React.FC<TitleSetupViewProps> = ({
                   <div className="text-[11px] text-stone-400 font-mono-nums">
                     {walletLoading
                       ? 'Syncing vault…'
-                      : `${profile?.matchesWon ?? 0} wins · ${profile?.matchesPlayed ?? 0} staked matches`}
+                      : `${profile?.matchesWon ?? 0} wins · ${profile?.matchesPlayed ?? 0} coin matches`}
                   </div>
                 </div>
-                <div className="inline-flex items-center gap-1.5 font-mono-nums text-sm font-bold text-amber-300 shrink-0">
-                  <Coins className="w-4 h-4 text-amber-400" />
-                  <span>{(profile?.coins ?? 0).toLocaleString()}</span>
+                <div className="flex items-center gap-2 shrink-0">
+                  {profile && profile.coins < 500 && (
+                    <button
+                      type="button"
+                      disabled={refillBusy}
+                      onClick={() => {
+                        setRefillBusy(true);
+                        void claimFreeCoinRefill().finally(() =>
+                          setRefillBusy(false)
+                        );
+                      }}
+                      className="min-h-[38px] px-3 rounded-lg bg-emerald-500 text-stone-950 text-xs font-bold hover:bg-emerald-400 transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
+                    >
+                      {refillBusy ? 'Adding…' : 'Free +500'}
+                    </button>
+                  )}
+                  <div className="inline-flex items-center gap-1.5 font-mono-nums text-sm font-bold text-amber-300 shrink-0">
+                    <Coins className="w-4 h-4 text-amber-400" />
+                    <span>{(profile?.coins ?? 0).toLocaleString()}</span>
+                  </div>
                 </div>
               </div>
             )}
@@ -1229,7 +1255,7 @@ export const TitleSetupView: React.FC<TitleSetupViewProps> = ({
                           Special Royal Tournaments
                         </h2>
                         <p className="text-xs text-stone-400">
-                          Conquer 9 iconic dynasties for championship coin jackpots.
+                          All 9 dynasty cups are 100% free to enter, or wager free virtual coins.
                         </p>
                       </div>
 
@@ -1243,10 +1269,10 @@ export const TitleSetupView: React.FC<TitleSetupViewProps> = ({
                         }`}
                       >
                         {!user
-                          ? 'Practice Mode (Sign in for Coins)'
+                          ? 'Free Play (All 9 Cups)'
                           : tournamentPracticeMode
-                          ? 'Free Practice Mode'
-                          : 'Coin Entry Mode'}
+                          ? 'Free Entry Mode'
+                          : 'Virtual Coin Mode'}
                       </button>
                     </div>
 
@@ -1254,7 +1280,11 @@ export const TitleSetupView: React.FC<TitleSetupViewProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       {SPECIAL_TOURNAMENTS.map((tourney) => {
-                        const isFree = !user || tournamentPracticeMode;
+                        const canAffordCoins = Boolean(
+                          user && profile && profile.coins >= tourney.entryCoins
+                        );
+                        const isFree =
+                          !user || tournamentPracticeMode || !canAffordCoins;
                         return (
                           <div
                             key={tourney.id}
@@ -1266,7 +1296,9 @@ export const TitleSetupView: React.FC<TitleSetupViewProps> = ({
                                   {tourney.order}) {tourney.playerCount === 6 ? '6P Hex' : '4P Square'}
                                 </span>
                                 <span className="text-[11px] font-mono-nums text-emerald-300 font-semibold">
-                                  Win {tourney.prizeCoins.toLocaleString()} Coins
+                                  {isFree
+                                    ? 'Free Cup'
+                                    : `Win ${tourney.prizeCoins.toLocaleString()} Coins`}
                                 </span>
                               </div>
                               <h3 className="font-display text-sm font-bold text-stone-50 leading-snug">
@@ -1279,7 +1311,9 @@ export const TitleSetupView: React.FC<TitleSetupViewProps> = ({
 
                             <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10">
                               <span className="text-xs font-mono-nums text-amber-200">
-                                {isFree ? 'Free Practice' : `Entry: ${tourney.entryCoins} Coins`}
+                                {isFree
+                                  ? 'Free Entry'
+                                  : `Entry: ${tourney.entryCoins} Virtual Coins`}
                               </span>
                               <button
                                 type="button"
@@ -1287,7 +1321,7 @@ export const TitleSetupView: React.FC<TitleSetupViewProps> = ({
                                 onClick={() => onEnterTournament(tourney, isFree)}
                                 className="min-h-[38px] px-3.5 rounded-lg bg-amber-500 text-stone-950 text-xs font-semibold hover:bg-amber-400 transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
                               >
-                                Enter
+                                {isFree ? 'Play Free' : 'Enter'}
                               </button>
                             </div>
                           </div>

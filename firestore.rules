@@ -105,6 +105,16 @@ service cloud.firestore {
       && incoming().updatedAt == request.time;
     }
 
+    function isFreeCoinRefillAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+        'coins',
+        'updatedAt'
+      ])
+      && existing().coins < 500
+      && incoming().coins == existing().coins + 500
+      && incoming().updatedAt == request.time;
+    }
+
     function isRenameAction() {
       return incoming().diff(existing()).affectedKeys().hasOnly([
         'displayName',
@@ -282,7 +292,7 @@ service cloud.firestore {
         && incoming().uid == existing().uid
         && incoming().welcomeBonusClaimed == existing().welcomeBonusClaimed
         && incoming().createdAt == existing().createdAt
-        && (isStakeEntryAction() || isMatchWinAction() || isRenameAction());
+        && (isStakeEntryAction() || isMatchWinAction() || isFreeCoinRefillAction() || isRenameAction());
     }
 
     match /rooms/{roomCode} {
